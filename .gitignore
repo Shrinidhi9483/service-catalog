@@ -1,0 +1,23 @@
+# Binaries
+/bin/
+/server
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Go
+*.exe
+*.test
+*.out
+vendor/
+
+# Environment
+.env
+
+# Docker
+docker-compose.override.yml

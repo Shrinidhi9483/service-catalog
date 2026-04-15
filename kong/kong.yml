@@ -1,0 +1,201 @@
+_format_version: "3.0"
+
+services:
+  - name: service-catalog
+    url: http://app:8080
+    routes:
+      # Public read-only routes (no auth required)
+      - name: public-list-services
+        paths:
+          - /api/v1/services
+        methods:
+          - GET
+        strip_path: false
+
+      - name: public-get-service
+        paths:
+          - ~/api/v1/services/[0-9a-f\-]+$
+        methods:
+          - GET
+        strip_path: false
+
+      - name: public-get-versions
+        paths:
+          - ~/api/v1/services/[0-9a-f\-]+/versions$
+        methods:
+          - GET
+        strip_path: false
+
+      # Protected write routes (JWT + ACL required)
+      - name: protected-write-services
+        paths:
+          - /api/v1/services
+        methods:
+          - POST
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              claims_to_verify:
+                - exp
+              header_names:
+                - Authorization
+          - name: acl
+            config:
+              allow:
+                - admin
+                - editor
+          - name: rate-limiting
+            config:
+              minute: 30
+              policy: local
+
+      - name: protected-update-service
+        paths:
+          - ~/api/v1/services/[0-9a-f\-]+$
+        methods:
+          - PUT
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              claims_to_verify:
+                - exp
+              header_names:
+                - Authorization
+          - name: acl
+            config:
+              allow:
+                - admin
+                - editor
+          - name: rate-limiting
+            config:
+              minute: 30
+              policy: local
+
+      - name: protected-delete-service
+        paths:
+          - ~/api/v1/services/[0-9a-f\-]+$
+        methods:
+          - DELETE
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              claims_to_verify:
+                - exp
+              header_names:
+                - Authorization
+          - name: acl
+            config:
+              allow:
+                - admin
+          - name: rate-limiting
+            config:
+              minute: 30
+              policy: local
+
+      - name: protected-create-version
+        paths:
+          - ~/api/v1/services/[0-9a-f\-]+/versions$
+        methods:
+          - POST
+        strip_path: false
+        plugins:
+          - name: jwt
+            config:
+              claims_to_verify:
+                - exp
+              header_names:
+                - Authorization
+          - name: acl
+            config:
+              allow:
+                - admin
+                - editor
+          - name: rate-limiting
+            config:
+              minute: 30
+              policy: local
+
+      # Health and Swagger (public)
+      - name: health
+        paths:
+          - /health
+        methods:
+          - GET
+        strip_path: false
+
+      - name: swagger
+        paths:
+          - /swagger
+        strip_path: false
+
+      # Auth endpoints (public — no JWT required)
+      - name: auth-register
+        paths:
+          - /api/v1/auth/register
+        methods:
+          - POST
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 10
+              policy: local
+
+      - name: auth-login
+        paths:
+          - /api/v1/auth/login
+        methods:
+          - POST
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 20
+              policy: local
+
+      - name: auth-refresh
+        paths:
+          - /api/v1/auth/refresh
+        methods:
+          - POST
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 30
+              policy: local
+
+    # Global rate limiting on all routes
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 100
+          policy: local
+
+consumers:
+  - username: admin
+    jwt_secrets:
+      - key: admin-key
+        secret: "${KONG_JWT_SECRET_ADMIN}"
+        algorithm: HS256
+    acls:
+      - group: admin
+
+  - username: editor
+    jwt_secrets:
+      - key: editor-key
+        secret: "${KONG_JWT_SECRET_EDITOR}"
+        algorithm: HS256
+    acls:
+      - group: editor
+
+  - username: viewer
+    jwt_secrets:
+      - key: viewer-key
+        secret: "${KONG_JWT_SECRET_VIEWER}"
+        algorithm: HS256
+    acls:
+      - group: viewer
